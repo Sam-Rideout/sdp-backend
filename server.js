@@ -856,7 +856,7 @@ app.post('/api/transfer/sessions/:sessionId/confirm', transferAuth, express.json
 
 // Readiness is published only by the protected local processing bridge.
 const profileStatusBridge = require('./voice-profile-status').attachProfileStatus(app, {
-  dataDir: DATA_DIR, sessionDir: SESSION_DIR, readManifest, safeSessionId,
+  root: ROOT, dataDir: DATA_DIR, sessionDir: SESSION_DIR, readManifest, safeSessionId,
   verifySigned, consumeTicket, pruneOldReplayMarkers, transferAuth, customerTestAccess,
   validateAdditional: (manifest,body) => additionalTraining.validatePublication(manifest,body)
 });
