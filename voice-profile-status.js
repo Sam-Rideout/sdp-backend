@@ -108,6 +108,20 @@ function attachProfileStatus(app, context) {
     return false;
   }
 
+  async function voiceAgreementStatus(member) {
+    const { records, issues } = await require('./customer-agreements').voiceAgreements({
+      root: __dirname,
+      dataDir,
+      ownedSessions
+    }, member);
+    if (issues.some(issue => issue.kind === 'VOICE_RECORDING')) return 'UNKNOWN';
+    const currentDocument = profileContract.policy.consent_document_sha256;
+    return records.some(record => record.kind === 'VOICE_RECORDING'
+      && record.document_sha256 === currentDocument)
+      ? 'SIGNED'
+      : 'NOT_SIGNED';
+  }
+
   app.post('/api/wix/voice-profile-status', async (req, res, next) => {
     try {
       const claims = verifySigned(req.body && req.body.ticket);
@@ -161,10 +175,12 @@ function attachProfileStatus(app, context) {
       }
 
       const processing = await hasProcessingProfile(claims.sub);
+      const agreementStatus = await voiceAgreementStatus(claims.sub);
       res.set('Cache-Control', 'no-store');
       res.json({...result, status:selected ? 'READY' : result.status,
         latest_session_status:result.status, profiles,
         has_processing_profile:processing,
+        voice_agreement_status:agreementStatus,
         default_voice_profile_id:selected?.voice_profile_id || ''});
     } catch (error) { next(error); }
   });
