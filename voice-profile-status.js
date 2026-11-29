@@ -14,7 +14,7 @@ const profileContract = require('./profile-contract');
 const STATES = new Set(['PROCESSING', 'READY', 'FAILED', 'REVOKED']);
 
 function attachProfileStatus(app, context) {
-  const { dataDir, sessionDir, readManifest, safeSessionId, verifySigned,
+  const { root, dataDir, sessionDir, readManifest, safeSessionId, verifySigned,
     consumeTicket, pruneOldReplayMarkers, transferAuth } = context;
   const root = path.join(dataDir, 'voice-profile-status');
   const filename = member => path.join(root, `${hash(member)}.json`);
@@ -161,10 +161,24 @@ function attachProfileStatus(app, context) {
       }
 
       const processing = await hasProcessingProfile(claims.sub);
+      const agreementHistory = await require('./customer-agreements').voiceAgreements(
+        { root, dataDir, ownedSessions }, claims.sub
+      );
+      const hasCurrentVoiceAgreement = agreementHistory.records.some(record =>
+        record.kind === 'VOICE_RECORDING' &&
+        record.document_sha256 === profileContract.policy.consent_document_sha256
+      );
+      const hasAgreementEvidenceIssue = agreementHistory.issues.some(issue =>
+        issue.kind === 'VOICE_RECORDING'
+      );
+      const voiceAgreementStatus = hasCurrentVoiceAgreement
+        ? 'SIGNED'
+        : hasAgreementEvidenceIssue ? 'UNKNOWN' : 'NOT_SIGNED';
       res.set('Cache-Control', 'no-store');
       res.json({...result, status:selected ? 'READY' : result.status,
         latest_session_status:result.status, profiles,
         has_processing_profile:processing,
+        voice_agreement_status:voiceAgreementStatus,
         default_voice_profile_id:selected?.voice_profile_id || ''});
     } catch (error) { next(error); }
   });
