@@ -20,7 +20,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 <article class="card"><h3 id="ORIGINAL_MESSAGE_name">Original Song + Your Message</h3><p class="price" id="ORIGINAL_MESSAGE_price"></p><p class="description">The original singer performs the song, with your recorded personal message included. A trained voice profile is not required.</p></article>
 <article class="card"><h3 id="ORIGINAL_ONLY_name">Original Song</h3><p class="price" id="ORIGINAL_ONLY_price"></p><p class="description">Send the song performed by its original singer, without a personal message. A trained voice profile is not required.</p></article>
 </div>
-<h2>One-time song credit bundle</h2><div class="grid"><article class="card"><h3>20 song credits</h3><p class="price" id="TWENTY_price"></p><p>Pay once. No monthly renewal. Use one credit for any song option when you approve your finished song.</p></article></div>
+<h2>One-time song credit bundle</h2><div class="grid"><article class="card"><h3>40 song credits</h3><p class="price" id="FORTY_price"></p><p>Pay once. No monthly renewal. Use one credit for any song option when you approve your finished song.</p></article></div>
 <h2>Monthly song plans</h2><p>For regular gift giving, receive song credits with each successful monthly payment.</p>
 <div class="grid monthly">
 <article class="card"><h3>3 songs each month</h3><p class="price" id="THREE_price"></p><p>3 song credits with each successful monthly payment.</p></article>
@@ -58,8 +58,8 @@ window.addEventListener('message',event=>{
     if(typeof d.products?.[key]?.name!=='string'||!d.products[key].name.trim())throw Error('Invalid product');
     values.push([key,d.products[key].name,(d.products[key].onSale?'Sale: ':'')+money(d.products[key].amountMinor)+(d.products[key].onSale?' (regular '+money(d.products[key].regularAmountMinor)+')':'')]);
    }
-   if(d.bundles?.TWENTY?.credits!==20||d.bundles.TWENTY.oneTime!==true)throw Error('Invalid credit bundle');
-   values.push(['TWENTY',null,(d.bundles.TWENTY.onSale?'Sale: ':'')+money(d.bundles.TWENTY.amountMinor)+' — paid once'+(d.bundles.TWENTY.onSale?' (regular '+money(d.bundles.TWENTY.regularAmountMinor)+')':'')]);
+   if(d.bundles?.FORTY?.credits!==40||d.bundles.FORTY.oneTime!==true)throw Error('Invalid credit bundle');
+   values.push(['FORTY',null,(d.bundles.FORTY.onSale?'Sale: ':'')+money(d.bundles.FORTY.amountMinor)+' — paid once'+(d.bundles.FORTY.onSale?' (regular '+money(d.bundles.FORTY.regularAmountMinor)+')':'')]);
    for(const [key,credits] of [['THREE',3],['EIGHT',8]]){
     if(d.plans?.[key]?.credits!==credits)throw Error('Invalid plan');
     values.push([key,null,money(d.plans[key].amountMinor)+' per month']);
