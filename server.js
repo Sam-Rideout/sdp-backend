@@ -49,6 +49,38 @@ function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+// Explicit one-way links from copied-site Wix member IDs to existing profile owners.
+// Keep this mapping in Render environment configuration, never in source control.
+function loadWixMemberAliases() {
+  const raw = process.env.PX_WIX_MEMBER_ID_ALIASES_JSON || '';
+  if (!raw.trim()) return new Map();
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new Error('PX_WIX_MEMBER_ID_ALIASES_JSON must contain a valid JSON object.'); }
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+    throw new Error('PX_WIX_MEMBER_ID_ALIASES_JSON must be a JSON object mapping new Wix IDs to existing owner IDs.');
+  }
+  const entries = Object.entries(parsed);
+  if (entries.length > 10) throw new Error('At most ten Wix member ID links may be configured.');
+  const ids = /^[A-Za-z0-9_-]{3,200}$/;
+  const targets = new Set();
+  for (const [siteMemberId, ownerMemberId] of entries) {
+    if (!ids.test(siteMemberId) || !ids.test(ownerMemberId) || siteMemberId === ownerMemberId) {
+      throw new Error('Wix member ID links contain an invalid or self-referencing ID.');
+    }
+    if (targets.has(ownerMemberId)) throw new Error('Each existing profile owner may have only one copied-site member link.');
+    targets.add(ownerMemberId);
+  }
+  for (const [, ownerMemberId] of entries) {
+    if (Object.prototype.hasOwnProperty.call(parsed, ownerMemberId)) {
+      throw new Error('Wix member ID links cannot chain through another copied-site ID.');
+    }
+  }
+  return new Map(entries);
+}
+
+const WIX_MEMBER_ID_ALIASES = loadWixMemberAliases();
+
 function pilotEmails() {
   return [...new Set(String(process.env.VOICE_PILOT_EMAILS || '')
     .split(',').map(normalizeEmail).filter(Boolean))];
@@ -147,8 +179,15 @@ function verifySigned(value) {
   let actual;
   try { actual = Buffer.from(parts[1], 'base64url'); } catch { return null; }
   if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
-  try { return JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')); }
-  catch { return null; }
+  try {
+    const claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    // Only authenticated Wix tickets are remapped. Backend cookies keep their canonical subject.
+    if (claims?.iss === 'wix' && typeof claims.sub === 'string') {
+      const ownerMemberId = WIX_MEMBER_ID_ALIASES.get(claims.sub);
+      if (ownerMemberId) return { ...claims, site_member_id: claims.sub, sub: ownerMemberId };
+    }
+    return claims;
+  } catch { return null; }
 }
 
 async function consumeTicket(jti) {
@@ -453,7 +492,29 @@ app.post('/api/session/exchange', requireSameOrigin, async (req, res, next) => {
       return res.status(401).json({ error: 'This sign-in link has already been used. Return to the member page and try again.' });
     }
     await pruneOldReplayMarkers();
-    await customerIdentities.recordVerifiedClaims(claims);
+    if (claims.site_member_id) {
+      // Keep the identity record under the existing canonical owner ID. Preserve an
+      // existing matching record and reject a different email instead of overwriting it.
+      const incoming = claims.customer_identity;
+      if (incoming !== undefined) {
+        if (!incoming || incoming.member_id !== claims.site_member_id) {
+          return res.status(401).json({ error: 'The signed member identity does not match this site account.' });
+        }
+        const existing = await customerIdentities.forTransfer(claims.sub);
+        const incomingEmail = normalizeEmail(claims.email);
+        if (existing && normalizeEmail(existing.email) !== incomingEmail) {
+          return res.status(409).json({ error: 'This profile owner is already linked to a different verified email. Contact Project X before continuing.' });
+        }
+        if (!existing) {
+          await customerIdentities.recordVerifiedClaims({
+            ...claims,
+            customer_identity: { ...incoming, member_id: claims.sub }
+          });
+        }
+      }
+    } else {
+      await customerIdentities.recordVerifiedClaims(claims);
+    }
     const email = normalizeEmail(claims.email);
     const cookie = sign({ iss: 'project-x-voice-capture', sub: claims.sub, email, exp: now + COOKIE_TTL_SECONDS });
     res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(cookie)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${COOKIE_TTL_SECONDS}`);
