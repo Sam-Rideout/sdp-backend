@@ -348,6 +348,7 @@ async function openProgressSession(id) {
 
 
 async function initialize() {
+  let startupStep = 'loading recorder configuration';
   try {
     if(progressReturnMode) {
       document.title='Project X — Voice Profile Progress';
@@ -357,9 +358,12 @@ async function initialize() {
     }
     const hash=new URLSearchParams(location.hash.slice(1)); const ticket=hash.get('ticket');
     if(ticket){history.replaceState(null,'',location.pathname+(additionalTrainingMode?'?training=additional':progressReturnMode?'?view=progress':'')); await api('/api/session/exchange',{method:'POST',headers:csrfHeaders(),body:JSON.stringify({ticket})});}
+    startupStep = 'loading recorder configuration';
     config=await api('/api/config');
+    startupStep = 'checking tester agreement status';
     await window.PXTesterConsent.load();
     if(additionalTrainingMode){
+      startupStep = 'loading additional profile choices';
       const training=await api('/api/additional-training',{cache:'no-store'});
       if(training?.ok!==true||!Array.isArray(training.profiles)||!training.profiles.length)throw new Error('No retained, available voice profile can receive additional recordings. Return to My Orders to check your profile and storage consent.');
       additionalTrainingProfiles=training.profiles;additionalTrainingNotice=training.notice_text;
@@ -451,6 +455,7 @@ async function initialize() {
         }
       }finally{guidedCreating=false;syncConsentControls();guidedUpdate();}
     });
+    startupStep = 'loading saved recording sessions';
     const ownedSessions=await refreshSessions();
     $('account').textContent='Signed in to Project X.';
     if(progressReturnMode)await returnToVoiceProgress(ownedSessions);
@@ -484,7 +489,11 @@ async function initialize() {
     $('finish').addEventListener('click',guidedOpenReview);
     $('closeSavedPlayback').addEventListener('click',clearSavedPlayback);
     $('logout').addEventListener('click',async()=>{const button=$('logout');if(busy||takeBlob){setStatus('Finish saving or discard the unsaved take before signing out.','sectionStatus');return;}if(button.disabled)return;const label=button.textContent;button.disabled=true;button.textContent='Signing out…';clearSavedPlayback();try{await api('/api/session/logout',{method:'POST'});location.reload();}catch(error){button.disabled=false;button.textContent=label;setStatus('Could not sign out: '+error.message);}});
-  }catch(error){if(progressReturnMode)showProgressReturn('Could not reopen progress. Use Refresh voice-profile progress to try again, or return to Project X and reopen this page after signing in.');$('account').textContent=error.message; if(error.message.includes('Sign in')) $('account').textContent='You must be signed in to your Project X account to continue. Return to the Project X website, sign in, then reopen Voice Capture.';}
+  }catch(error){
+    if(progressReturnMode)showProgressReturn('Could not reopen progress. Use Refresh voice-profile progress to try again, or return to Project X and reopen this page after signing in.');
+    const status=Number.isInteger(error?.status)?` (HTTP ${error.status})`:'';
+    $('account').textContent=`Recorder startup failed while ${startupStep}${status}.`;
+  }
 }
 
 async function startRecording() {
