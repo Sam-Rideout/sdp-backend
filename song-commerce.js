@@ -8,6 +8,11 @@ const priceQuote=require('./song-price-quote');
 // Compatibility prices for historical unquoted records; new purchases use frozen quotes.
 const PRICES = Object.freeze({VOICE_CLONE:2399, ORIGINAL_MESSAGE:1399, ORIGINAL_ONLY:899});
 const PLANS = Object.freeze({THREE:{credits:3,amount_minor:4399}, EIGHT:{credits:8,amount_minor:6499}});
+const CREDIT_BUNDLES = Object.freeze({
+  FORTY: { credits: 40, title: '40 Song Credits — One-Time Purchase' },
+  // Permit already-created legacy payments to reconcile after the catalog switch.
+  TWENTY: { credits: 20, title: '20 Song Credits — One-Time Purchase', legacy: true }
+});
 const digest = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const stamp = () => new Date().toISOString();
 function demand(ok, message, status=409) {if(!ok) {const e=new Error(message);e.status=status;throw e;}}
@@ -50,7 +55,8 @@ function applyPayment(s,paymentId) {
   const intent=s.intents[p.intent_id];
   demand(intent,'Payment intent is missing.');
   if(intent.kind==='CREDIT_BUNDLE') {
-    demand(intent.bundle_key==='TWENTY'&&intent.credits===20&&intent.currency==='CAD'
+    const bundle=CREDIT_BUNDLES[intent.bundle_key];
+    demand(bundle&&intent.credits===bundle.credits&&intent.currency==='CAD'
       &&p.success.currency==='CAD'&&p.success.amount_minor===intent.amount_minor,'Credit bundle payment differs.');
     if(p.refunded){s.holds[intent.owner]='Credit bundle payment adjustment requires review';return;}
     const key='BUNDLE:'+paymentId;
@@ -161,7 +167,7 @@ function createStore(directory, config={}) {
           const record={source_key:paymentId?'PX-PAYMENT:'+paymentId:'PX-SONG:'+review.review_id,
             kind:bundle?'CREDIT_BUNDLE':zero?review.authorization.kind==='CREDIT'?'CREDIT_REDEMPTION':'PROMOTION':'SINGLE_SONG',
             owner:bundle?intent.owner:review.owner,email,currency:'CAD',amount_minor:total,regular_amount_minor:regular,
-            title:bundle?'20 Song Credits — One-Time Purchase':labels[review.product]+' — '+review.title,
+            title:bundle?(intent?.title||CREDIT_BUNDLES[intent?.bundle_key]?.title||'Credit bundle'):labels[review.product]+' — '+review.title,
             purchased_at:zero?review.approved_at:intent.created_at,
             fulfilled:bundle?!!s.grants['BUNDLE:'+paymentId]:review.state==='DELIVERED',payment_status:refund==='Refunded'?'FULLY_REFUNDED':refund==='PartiallyRefunded'?'PARTIALLY_REFUNDED':refund?'PENDING':'PAID',
             ...(refund?{adjustment:refund}:{}),...(paymentId?{payment_id:paymentId,transaction_id:payment.success.transaction_id}:{}),
@@ -240,7 +246,8 @@ function createStore(directory, config={}) {
     });},
     async reserveBundle(owner,bundleKey,quotedAmount,details={}) {return transaction(s=>{
       available(s,owner);
-      demand(bundleKey==='TWENTY'&&priceQuote.amount(quotedAmount),'Invalid credit bundle or live price.',400);
+      const tier=CREDIT_BUNDLES[bundleKey];
+      demand(bundleKey==='FORTY'&&tier&&priceQuote.amount(quotedAmount),'Invalid credit bundle or live price.',400);
       let old=Object.values(s.intents).find(i=>i.owner===owner&&i.kind==='CREDIT_BUNDLE'&&i.bundle_key===bundleKey
         &&!['SUCCESSFUL','FAILED','CANCELLED','ABANDONED'].includes(i.state));
       if(old&&!old.payment_id&&Date.now()-Date.parse(old.created_at)>300000){old.state='ABANDONED';old=null;}
@@ -251,9 +258,9 @@ function createStore(directory, config={}) {
       const regular=details.regular_amount_minor===undefined?quotedAmount:details.regular_amount_minor;
       demand(priceQuote.amount(regular)&&regular>=quotedAmount,'Invalid bundle regular price.');
       if(details.buyer_email!==undefined)demand(typeof details.buyer_email==='string'&&details.buyer_email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.buyer_email),'Verified buyer email is missing.');
-      const intent={intent_id:crypto.randomUUID(),kind:'CREDIT_BUNDLE',owner,bundle_key:bundleKey,credits:20,
+      const intent={intent_id:crypto.randomUUID(),kind:'CREDIT_BUNDLE',owner,bundle_key:bundleKey,credits:tier.credits,
         regular_amount_minor:regular,...(details.buyer_email?{buyer_email:details.buyer_email}:{}),
-        amount_minor:quotedAmount,currency:'CAD',title:'20 song credits — one-time purchase',state:'CREATING',created_at:stamp()};
+        amount_minor:quotedAmount,currency:'CAD',title:tier.title,state:'CREATING',created_at:stamp()};
       s.intents[intent.intent_id]=intent;return {...intent,create:true};
     });},
     async reservePayment(owner,key) {return transaction(s=>{

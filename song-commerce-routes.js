@@ -18,7 +18,7 @@ function attach(app,c) {
     try{await c.purchaseArchive.refreshAll();}
     catch(e){console.error('Purchase-history archive refresh failed:',e?.message||'unknown error');}
   };
-  app.get('/api/transfer/song-credit-bundle-status',c.transferAuth,(req,res)=>res.json({ok:true,schema_version:'PX-CREDIT-BUNDLES-1.0',bundle_key:'TWENTY',credits:20}));
+  app.get('/api/transfer/song-credit-bundle-status',c.transferAuth,(req,res)=>res.json({ok:true,schema_version:'PX-CREDIT-BUNDLES-1.0',bundle_key:'FORTY',credits:40}));
   const memberAllowed=owner=>typeof owner==='string'&&(c.config.public_processing===true
     ||c.config.pilot_members?.includes(owner)===true);
   const requireMember=async owner=>demand(memberAllowed(owner)||await store.testerKnown(owner),

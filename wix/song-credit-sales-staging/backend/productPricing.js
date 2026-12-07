@@ -54,11 +54,13 @@ export async function readMonthlyPlans() {
 export async function readCreditBundles() {
   const result = await wixData.query('PXCreditBundles').limit(100)
     .find({ suppressAuth: true, consistentRead: true });
-  requireValue(!result.hasNext() && result.items.length === 1);
-  const row=result.items[0];
-  requireValue(row.bundleKey==='TWENTY' && row.credits===20 && row.enabled===true &&
+  requireValue(!result.hasNext() && result.items.length <= 100);
+  const matches=result.items.filter(row=>row.bundleKey==='FORTY');
+  requireValue(matches.length===1);
+  const row=matches[0];
+  requireValue(row.credits===40 && row.enabled===true &&
     typeof row.title==='string' && row.title.trim() && row.title.length<=100);
-  return {TWENTY:{name:row.title.trim(),credits:20,...effectiveOffer(row),oneTime:true}};
+  return {FORTY:{name:row.title.trim(),credits:40,...effectiveOffer(row),oneTime:true}};
 }
 export async function readPublicPricing() {
   const [catalog, monthly, bundles] = await Promise.all([readSongPrices(), readMonthlyPlans(), readCreditBundles()]);
