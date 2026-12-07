@@ -15,3 +15,32 @@ test('malformed amount and caller supplied bundle tiers do not grant credits',as
 test('refund or chargeback holds the account for review without more credits',async t=>{for(const status of ['Refunded','PartiallyRefunded','Chargeback']){const {s}=await setup(t),x=await buy(s);await s.paymentEvent(x.event);await s.paymentEvent({...x.event,status});await assert.rejects(s.reserveBundle('member-bundle','FORTY',3999));assert.equal((await s.list('member-bundle')).credits,40);}});
 test('refund received before binding prevents a credit grant',async t=>{const {s}=await setup(t),intent=await s.reserveBundle('member-a','FORTY',3999),payment={id:crypto.randomUUID(),amount:39.99,currency:'CAD'},event={payment,transactionId:crypto.randomUUID(),status:'Successful'};await s.paymentEvent(event);await s.paymentEvent({...event,status:'Refunded'});await s.bindPayment('member-a',intent.intent_id,payment);assert.equal((await s.list('member-a')).credits,0);});
 test('one approved song consumes one purchased bundle credit through existing delivery authority',async t=>{const {s}=await setup(t),x=await buy(s);await s.paymentEvent(x.event);const r={owner:'member-bundle',selection_id:crypto.randomUUID(),review_id:crypto.randomUUID(),order_id:'PXO-999999',run_id:'PXR-999999',product:'VOICE_CLONE',title:'Synthetic Song',master_sha256:'a'.repeat(64),preview_sha256:'b'.repeat(64),duration:180,watermarks:[{sha256:'c'.repeat(64),at:10,duration:2},{sha256:'d'.repeat(64),at:60,duration:2},{sha256:'e'.repeat(64),at:120,duration:2}]};await s.publish(r);await s.approve(r.owner,r.review_id,r.preview_sha256,'CREDIT');await s.approve(r.owner,r.review_id,r.preview_sha256,'CREDIT');assert.equal((await s.list(r.owner)).credits,39);const auth=await s.delivery(r.owner,r.review_id);assert.equal(auth.authorization.kind,'CREDIT');assert.equal(auth.authorization.credits_remaining_after_redemption,39);});
+
+test('THREE and EIGHT grant their advertised credits once and export the correct quantities', async t => {
+  const {s} = await setup(t);
+  const owner = 'member-multiple-bundles';
+  let expectedBalance = 0;
+  for (const [bundle, credits, amount] of [['THREE', 3, 999], ['EIGHT', 8, 1999]]) {
+    const intent = await s.reserveBundle(owner, bundle, amount, {buyer_email: 'buyer@example.invalid'});
+    const payment = {id: crypto.randomUUID(), amount: amount / 100, currency: 'CAD'};
+    await s.bindPayment(owner, intent.intent_id, payment);
+    assert.equal((await s.list(owner)).credits, expectedBalance);
+    const event = {payment, transactionId: crypto.randomUUID(), status: 'Successful'};
+    await s.paymentEvent(event);
+    assert.equal((await s.paymentEvent(event)).duplicate, true);
+    expectedBalance += credits;
+    assert.equal((await s.list(owner)).credits, expectedBalance);
+    const sale = (await s.salesRecords()).sales.find(row => row.payment_id === payment.id);
+    assert.equal(sale.credits, credits);
+    assert.equal(sale.amount_minor, amount);
+  }
+});
+
+test('THREE and EIGHT reject a swapped price or inconsistent regular price', async t => {
+  const {s} = await setup(t);
+  await assert.rejects(s.reserveBundle('member-a', 'THREE', 1999));
+  await assert.rejects(s.reserveBundle('member-a', 'EIGHT', 999));
+  await assert.rejects(s.reserveBundle('member-a', 'THREE', 999, {regular_amount_minor: 1999}));
+  await assert.rejects(s.reserveBundle('member-a', 'TWENTY', 3999));
+  assert.equal((await s.list('member-a')).credits, 0);
+});
