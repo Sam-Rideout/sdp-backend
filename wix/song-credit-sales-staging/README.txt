@@ -15,8 +15,8 @@ Current live Wix CMS regular prices:
   A Song in Your Voice           CAD15.99
   Original Song + Your Message  CAD7.99
   Original Song                 CAD1.99
-  40 Song Credits, one-time     CAD79.99
-All sale switches are off. Monthly plans continue reading Wix Pricing Plans.
+  40 Song Credits, one-time     CAD79.99 regular / CAD39.99 sale when enabled
+Sale status is controlled by each CMS row. Monthly plans continue reading Wix Pricing Plans.
 
 This package requires installation, Render deployment, and Wix publication.
 Creating the CMS rows alone does not activate the new checkout or order sync.
