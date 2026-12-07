@@ -9,9 +9,7 @@ const priceQuote=require('./song-price-quote');
 const PRICES = Object.freeze({VOICE_CLONE:2399, ORIGINAL_MESSAGE:1399, ORIGINAL_ONLY:899});
 const PLANS = Object.freeze({THREE:{credits:3,amount_minor:4399}, EIGHT:{credits:8,amount_minor:6499}});
 const CREDIT_BUNDLES = Object.freeze({
-  FORTY: { credits: 40, title: '40 Song Credits — One-Time Purchase' },
-  // Permit already-created legacy payments to reconcile after the catalog switch.
-  TWENTY: { credits: 20, title: '20 Song Credits — One-Time Purchase', legacy: true }
+  FORTY: { credits: 40, title: '40 Song Credits — One-Time Purchase' }
 });
 const digest = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const stamp = () => new Date().toISOString();
@@ -171,7 +169,7 @@ function createStore(directory, config={}) {
             purchased_at:zero?review.approved_at:intent.created_at,
             fulfilled:bundle?!!s.grants['BUNDLE:'+paymentId]:review.state==='DELIVERED',payment_status:refund==='Refunded'?'FULLY_REFUNDED':refund==='PartiallyRefunded'?'PARTIALLY_REFUNDED':refund?'PENDING':'PAID',
             ...(refund?{adjustment:refund}:{}),...(paymentId?{payment_id:paymentId,transaction_id:payment.success.transaction_id}:{}),
-            ...(!bundle?{order_id:review.order_id,selection_id:review.selection_id,review_id:review.review_id}:{credits:20})};
+            ...(!bundle?{order_id:review.order_id,selection_id:review.selection_id,review_id:review.review_id}:{credits:intent.credits})};
           demand(typeof record.title==='string'&&record.title.length<=200&&Number.isFinite(Date.parse(record.purchased_at)),'Accounting record is incomplete.');
           sales.push({...record,source_hash:digest(record)});
         }catch(e){issues.push({reference:paymentId||review?.order_id||'unknown',reason:e.message});}
