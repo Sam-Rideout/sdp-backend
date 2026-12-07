@@ -174,9 +174,9 @@ small { color: var(--muted); line-height: 1.65; display: block; }
 </div>
 <small id="fulfillmentTerms">Prices include applicable tax. Your product choice continues to Genre Selection. When your song is ready, its full preview opens here automatically with three audible watermarks. Approve it, then pay or use one song credit. The delivered MP3 has no watermarks.</small>
 </section>
-<section id="bundleOffer" class="card"><h2>20 song credits — one-time purchase</h2>
-<p id="twentyPrice">Loading current price…</p><p>No monthly renewal. One credit covers any song option and is used when you approve a finished song for delivery.</p>
-<button id="twenty" disabled>Buy 20 song credits</button></section>
+<section id="bundleOffer" class="card"><h2>40 song credits — one-time purchase</h2>
+<p id="fortyPrice">Loading current price…</p><p>No monthly renewal. One credit covers any song option and is used when you approve a finished song for delivery.</p>
+<button id="forty" disabled>Buy 40 song credits</button></section>
 <div id="monthlyOffers"><h2>Optional monthly song plans</h2>
 <p>Want songs regularly? Monthly plans are optional. A subscription is paid when you join and renews monthly. It adds song credits; you still choose your song product above.</p>
 
@@ -203,7 +203,7 @@ function runAction(data,button,label){if(busy)return;busy=true;if(button){busyBu
 function buttons(){const blocked=busy||Boolean(pendingMonthlyPlan);const valid=current&&!current.authorized&&$('approve').checked&&!blocked;
 $('promotion').disabled=!(valid&&current.promotion_available===true&&current.state==='REVIEW');
 $('credit').disabled=!(valid&&credits>0&&current.state==='REVIEW');$('pay').disabled=!valid;
-$('twenty').disabled=blocked||mode!=='CHOOSE'||!bundles.TWENTY;
+$('forty').disabled=blocked||mode!=='CHOOSE'||!bundles.FORTY;
 $('three').disabled=blocked||mode!=='CHOOSE'||!plans.THREE?.planId;$('eight').disabled=blocked||mode!=='CHOOSE'||!plans.EIGHT?.planId;$('refresh').disabled=blocked;
 $('loadPlans').disabled=blocked;$('withdrawTester').disabled=blocked;
 $('monthlyConfirmContinue').disabled=busy||!pendingMonthlyPlan||mode!=='CHOOSE'||!$('monthlyConfirmAgree').checked;
@@ -262,9 +262,9 @@ pricingReady=m.data.pricing_unavailable!==true&&['VOICE_CLONE','ORIGINAL_MESSAGE
 const keys=['VOICE_CLONE','ORIGINAL_MESSAGE','ORIGINAL_ONLY'];const retail=keys.map(key=>Number.isSafeInteger(m.data.products?.[key]?.amountMinor)?(m.data.products[key].onSale?'Sale: ':'')+'$'+(m.data.products[key].amountMinor/100).toFixed(2)+' CAD'+(m.data.products[key].onSale?' (regular $'+(m.data.products[key].regularAmountMinor/100).toFixed(2)+')':''):'Price unavailable');document.querySelectorAll('.product-price').forEach((e,i)=>{e.textContent=tester.active?'$0.00 CAD — promotional sample':retail[i];});document.querySelectorAll('.product-option h3').forEach((e,i)=>{const name=m.data.products?.[keys[i]]?.name;if(typeof name==='string'&&name.trim())e.textContent=name;});
 $('monthlyOffers').hidden=false;$('single-title').textContent=tester.active?'Choose your free promotional song':'Choose your product — no subscription required';$('productTerms').textContent=tester.active?'Approve the finished preview to receive your free clean MP3 by email. No credits or payment are needed.':'Payment for your song comes after you listen and approve it.';
 $('fulfillmentTerms').textContent=tester.active?'Your product choice continues to Genre Selection. Listen to the full watermarked preview when it is ready, then approve your free clean MP3 for email delivery. No payment or song credits are needed.':'Prices include applicable tax. Your product choice continues to Genre Selection. When your song is ready, its full preview opens here automatically with three audible watermarks. Approve it, then pay or use one song credit. The delivered MP3 has no watermarks.';
-bundles=m.data.bundles||{};const bundle=bundles.TWENTY;
-$('twentyPrice').textContent=Number.isSafeInteger(bundle?.amountMinor)&&bundle.credits===20&&bundle.oneTime===true?(bundle.onSale?'Sale: ':'')+'$'+(bundle.amountMinor/100).toFixed(2)+' CAD — paid once'+(bundle.onSale?' (regular $'+(bundle.regularAmountMinor/100).toFixed(2)+')':''):'Price unavailable';
-if(!Number.isSafeInteger(bundle?.amountMinor)||bundle.credits!==20||bundle.oneTime!==true)bundles={};
+bundles=m.data.bundles||{};const bundle=bundles.FORTY;
+$('fortyPrice').textContent=Number.isSafeInteger(bundle?.amountMinor)&&bundle.credits===40&&bundle.oneTime===true?(bundle.onSale?'Sale: ':'')+'$'+(bundle.amountMinor/100).toFixed(2)+' CAD — paid once'+(bundle.onSale?' (regular $'+(bundle.regularAmountMinor/100).toFixed(2)+')':''):'Price unavailable';
+if(!Number.isSafeInteger(bundle?.amountMinor)||bundle.credits!==40||bundle.oneTime!==true)bundles={};
 plans=m.data.plans||{};for(const [key,id] of [['THREE','three'],['EIGHT','eight']]){const p=plans[key];$(id).parentElement.querySelector('p').textContent=Number.isSafeInteger(p?.amountMinor)?'$'+(p.amountMinor/100).toFixed(2)+' CAD per month':'Price unavailable';}credits=m.data.credits;$('balance').textContent=credits;buttons();}
 if(m.type==='EMPTY'||m.type==='UNAVAILABLE'){
   if(m.type==='UNAVAILABLE'){plans={};credits=0;$('balance').textContent='—';}
@@ -306,10 +306,10 @@ $('monthlyConfirmContinue').onclick=()=>{
   runAction({type:'PLAN',plan:key,expectedAmountMinor:amount},$('monthlyConfirmContinue'),'Opening payment…');
 };
 $('withdrawTester').onclick=()=>{if(!busy&&tester.active&&confirm('Leave the promotional tester program? New free requests stop immediately, and pending promotional samples will pause.'))runAction({type:'TESTER_WITHDRAW'},$('withdrawTester'),'Saving…');};
-$('twenty').onclick=()=>{
-  const bundle=bundles.TWENTY;
+$('forty').onclick=()=>{
+  const bundle=bundles.FORTY;
   if(busy||pendingMonthlyPlan||mode!=='CHOOSE'||!bundle)return;
-  runAction({type:'BUNDLE',bundle:'TWENTY',expectedAmountMinor:bundle.amountMinor},$('twenty'),'Opening payment…');
+  runAction({type:'BUNDLE',bundle:'FORTY',expectedAmountMinor:bundle.amountMinor},$('forty'),'Opening payment…');
 };
 $('loadPlans').onclick=()=>runAction({type:'MY_PLANS'},$('loadPlans'),'Loading…');
 $('refresh').onclick=()=>runAction({type:'REFRESH'},$('refresh'),'Loading…');
