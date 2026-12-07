@@ -9,9 +9,9 @@ const priceQuote=require('./song-price-quote');
 const PRICES = Object.freeze({VOICE_CLONE:2399, ORIGINAL_MESSAGE:1399, ORIGINAL_ONLY:899});
 const PLANS = Object.freeze({THREE:{credits:3,amount_minor:4399}, EIGHT:{credits:8,amount_minor:6499}});
 const CREDIT_BUNDLES = Object.freeze({
-  FORTY: { credits: 40, title: '40 Song Credits — One-Time Purchase' },
-  // Permit already-created legacy payments to reconcile after the catalog switch.
-  TWENTY: { credits: 20, title: '20 Song Credits — One-Time Purchase', legacy: true }
+  THREE: { credits: 3, title: '3 Song Credits — One-Time Purchase', amountMinor: 999 },
+  EIGHT: { credits: 8, title: '8 Song Credits — One-Time Purchase', amountMinor: 1999 },
+  FORTY: { credits: 40, title: '40 Song Credits — One-Time Purchase' }
 });
 const digest = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const stamp = () => new Date().toISOString();
@@ -171,7 +171,7 @@ function createStore(directory, config={}) {
             purchased_at:zero?review.approved_at:intent.created_at,
             fulfilled:bundle?!!s.grants['BUNDLE:'+paymentId]:review.state==='DELIVERED',payment_status:refund==='Refunded'?'FULLY_REFUNDED':refund==='PartiallyRefunded'?'PARTIALLY_REFUNDED':refund?'PENDING':'PAID',
             ...(refund?{adjustment:refund}:{}),...(paymentId?{payment_id:paymentId,transaction_id:payment.success.transaction_id}:{}),
-            ...(!bundle?{order_id:review.order_id,selection_id:review.selection_id,review_id:review.review_id}:{credits:20})};
+            ...(!bundle?{order_id:review.order_id,selection_id:review.selection_id,review_id:review.review_id}:{credits:intent.credits})};
           demand(typeof record.title==='string'&&record.title.length<=200&&Number.isFinite(Date.parse(record.purchased_at)),'Accounting record is incomplete.');
           sales.push({...record,source_hash:digest(record)});
         }catch(e){issues.push({reference:paymentId||review?.order_id||'unknown',reason:e.message});}
@@ -247,7 +247,8 @@ function createStore(directory, config={}) {
     async reserveBundle(owner,bundleKey,quotedAmount,details={}) {return transaction(s=>{
       available(s,owner);
       const tier=CREDIT_BUNDLES[bundleKey];
-      demand(bundleKey==='FORTY'&&tier&&priceQuote.amount(quotedAmount),'Invalid credit bundle or live price.',400);
+      demand(Object.hasOwn(CREDIT_BUNDLES,bundleKey)&&priceQuote.amount(quotedAmount),
+        'Invalid credit bundle or live price.',400);
       let old=Object.values(s.intents).find(i=>i.owner===owner&&i.kind==='CREDIT_BUNDLE'&&i.bundle_key===bundleKey
         &&!['SUCCESSFUL','FAILED','CANCELLED','ABANDONED'].includes(i.state));
       if(old&&!old.payment_id&&Date.now()-Date.parse(old.created_at)>300000){old.state='ABANDONED';old=null;}
@@ -257,6 +258,8 @@ function createStore(directory, config={}) {
       }
       const regular=details.regular_amount_minor===undefined?quotedAmount:details.regular_amount_minor;
       demand(priceQuote.amount(regular)&&regular>=quotedAmount,'Invalid bundle regular price.');
+      demand(tier.amountMinor===undefined||(quotedAmount===tier.amountMinor&&regular===tier.amountMinor),
+        'Credit bundle price differs.',400);
       if(details.buyer_email!==undefined)demand(typeof details.buyer_email==='string'&&details.buyer_email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.buyer_email),'Verified buyer email is missing.');
       const intent={intent_id:crypto.randomUUID(),kind:'CREDIT_BUNDLE',owner,bundle_key:bundleKey,credits:tier.credits,
         regular_amount_minor:regular,...(details.buyer_email?{buyer_email:details.buyer_email}:{}),
