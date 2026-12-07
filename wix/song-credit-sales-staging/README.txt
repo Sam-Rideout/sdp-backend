@@ -15,8 +15,9 @@ Current live Wix CMS regular prices:
   A Song in Your Voice           CAD15.99
   Original Song + Your Message  CAD7.99
   Original Song                 CAD1.99
-  20 Song Credits, one-time     CAD79.99
-All sale switches are off. Monthly plans continue reading Wix Pricing Plans.
+  40 Song Credits, one-time     CAD79.99 regular
+The 40-credit CMS row also contains a CAD39.99 sale price, but its saleEnabled
+switch is currently off. Monthly plans continue reading Wix Pricing Plans.
 
 This package requires installation, Render deployment, and Wix publication.
 Creating the CMS rows alone does not activate the new checkout or order sync.
@@ -85,11 +86,11 @@ Monthly plan prices remain managed in Wix Pricing Plans; recurring subscription
 discounts are outside this package.
 
 PAYMENT AND ACCOUNTING BEHAVIOR
-- Exactly 20 credits are granted only after the authenticated successful Wix
+- Exactly 40 credits are granted only after the authenticated successful Wix
   payment event matches the server price, payment ID, and account.
 - Browser success messages do not grant credits or authorize delivery.
 - Retrying a pending checkout reuses its payment. Deliberate later purchases can
-  add another 20 credits. No monthly subscription is created for the bundle.
+  add another 40 credits. No monthly subscription is created for the bundle.
 - Buying credits records the cash purchase once. Redeeming a credit produces a
   zero-additional-payment song record, avoiding counting the revenue twice.
 - Native monthly purchases remain native; the mirror never duplicates them.
