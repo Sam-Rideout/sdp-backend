@@ -7,7 +7,7 @@ const testers = require('./song-testers');
 const priceQuote=require('./song-price-quote');
 // Compatibility prices for historical unquoted records; new purchases use frozen quotes.
 const PRICES = Object.freeze({VOICE_CLONE:2399, ORIGINAL_MESSAGE:1399, ORIGINAL_ONLY:899});
-const PLANS = Object.freeze({THREE:{credits:3,amount_minor:4399}, EIGHT:{credits:8,amount_minor:6499}});
+const PLANS = Object.freeze({THREE:{credits:3,amount_minor:999}, EIGHT:{credits:8,amount_minor:1999}});
 const CREDIT_BUNDLES = Object.freeze({
   THREE: { credits: 3, title: '3 Song Credits — One-Time Purchase', amountMinor: 999 },
   EIGHT: { credits: 8, title: '8 Song Credits — One-Time Purchase', amountMinor: 1999 },
@@ -341,23 +341,26 @@ function createStore(directory, config={}) {
     async grantCycle(order) {return transaction(s=>{
       const planKey=Object.keys(PLANS).find(k=>config.plan_ids?.[k]===order.planId);const plan=PLANS[planKey];
       demand(plan&&uuid(order._id)&&uuid(order.subscriptionId)&&id(order.buyer?.memberId),'Unknown song-credit plan.');
-      const cycle=order.currentCycle;
-      demand(order.type==='ONLINE'&&order.lastPaymentStatus==='PAID'&&Number.isInteger(cycle?.index)&&cycle.index>0,'No paid subscription cycle.');
-      demand(order.pricing?.subscription?.cycleDuration?.unit==='MONTH'&&order.pricing.subscription.cycleDuration.count===1,'Plan is not monthly.');
-      const bound=Object.values(s.plan_intents||{}).filter(i=>i.order_id===order._id&&i.owner===order.buyer.memberId&&i.plan_id===order.planId);
-      demand(bound.length<=1,'Conflicting subscription price quotes.');
-      const expectedAmount=bound.length?bound[0].amount_minor:plan.amount_minor;
-      const prices=order.pricing.prices.filter(p=>p.duration?.cycleFrom<=cycle.index
-        &&(p.duration.numberOfCycles===undefined||p.duration.cycleFrom+p.duration.numberOfCycles>cycle.index));
-      demand(prices.length===1&&prices[0].price.currency==='CAD'&&minor(prices[0].price.total)===expectedAmount,'Monthly amount differs.');
-      const key=order._id+':'+cycle.index;
+      const pricing=order.pricing;
+      demand(order.type==='ONLINE'&&order.lastPaymentStatus==='PAID','No paid online plan order.');
+      demand((pricing?.singlePaymentUnlimited===true||pricing?.singlePaymentForDuration===true)
+        &&!pricing.subscription&&order.currentCycle?.index===1,'Plan is not a one-time purchase.');
+      const bound=Object.values(s.plan_intents||{}).filter(i=>i.order_id===order._id);
+      demand(bound.length<=1&&bound.every(i=>i.owner===order.buyer.memberId&&i.plan_id===order.planId),
+        'Conflicting plan purchase price quotes.');
+      const expectedAmount=bound[0]?.amount_minor??plan.amount_minor;
+      const prices=pricing.prices;
+      demand(Array.isArray(prices)&&prices.length===1&&prices[0]?.duration?.cycleFrom===1
+        &&prices[0].duration.numberOfCycles===1&&prices[0].price?.currency==='CAD'
+        &&minor(prices[0].price.total)===expectedAmount,'One-time plan amount differs.');
+      // Keep the existing first-cycle key so a replay cannot grant the same order twice.
+      const key=order._id+':1';
       const record={owner:order.buyer.memberId,order_id:order._id,subscription_id:order.subscriptionId,
-        plan_id:order.planId,cycle:cycle.index,credits:plan.credits,amount_minor:expectedAmount,currency:'CAD'};
-      const old=s.grants[key];if(old)demand(digest(old)===digest(record),'Paid cycle ownership or terms changed.');else s.grants[key]=record;
-      for(const intent of Object.values(s.plan_intents||{}))if(intent.order_id===order._id)intent.state='PAID';
-      if(cycle.index>1&&!s.grants[order._id+':'+(cycle.index-1)]){
-        s.issues=s.issues||{};s.issues[order._id]='Previous paid cycle needs provider reconciliation; no unproved credits were added.';
-      }
+        plan_id:order.planId,cycle:1,credits:plan.credits,amount_minor:expectedAmount,currency:'CAD'};
+      const old=s.grants[key];
+      if(old)demand(digest(old)===digest(record),'Paid order ownership or terms changed.');
+      else s.grants[key]=record;
+      if(bound.length)bound[0].state='PAID';
       return {ok:true,duplicate:!!old,credits:balance(s,record.owner)};
     });},
     async subscriptionState(order) {return transaction(s=>{
